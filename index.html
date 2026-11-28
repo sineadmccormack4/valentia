@@ -8,9 +8,9 @@
 <meta name="apple-mobile-web-app-title" content="Valentia">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="icon" type="image/png" href="icon-512.png">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=2">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=2">
+<link rel="manifest" href="manifest.webmanifest?v=2">
 <title>Valentia Island Tides</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -102,6 +102,15 @@ h2{font-size:20px;margin:0 4px 10px;line-height:1.2;text-shadow:0 2px 12px rgba(
 .ph[aria-pressed=true]{outline:3px solid #fff;outline-offset:-3px}
 .ph:active{transform:scale(.97)}
 .ph .lab{position:absolute;left:8px;bottom:8px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;background:rgba(0,0,0,.4);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.moon{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;align-items:center;padding:16px 18px;border-radius:24px}
+.moon>*{position:relative}
+#moonsvg{width:84px;height:84px;filter:drop-shadow(0 0 14px rgba(255,240,200,.35));animation:moonglow 6s ease-in-out infinite alternate}
+@keyframes moonglow{to{filter:drop-shadow(0 0 22px rgba(255,240,200,.55))}}
+.mname{font:800 24px/1.15 Archivo,Inter,sans-serif}
+.mlit{font-size:14px;color:var(--soft)}
+.mnext{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px;padding-top:12px;border-top:1px solid rgba(255,255,255,.16)}
+.mnext span{display:block;font-size:12px;color:var(--muted)}
+.mnext b{font:700 16px Archivo,Inter,sans-serif;white-space:nowrap}
 .pnote{font-size:13px;color:var(--soft);margin:2px 4px 0}
 footer{font-size:12px;color:var(--muted);margin:18px 4px 0;line-height:1.5}
 footer a{color:var(--foam)}
@@ -156,7 +165,16 @@ footer a{color:var(--foam)}
     <div class="list glass" id="list"></div>
   </section>
 
-  <footer>Tide predictions for Valentia Harbour (Knightstown), local Irish time, from <a href="https://marine.meteoconsult.co.uk/marine-weather/tide-times/valentia-harbour-knights-town-1803/december-2026" target="_blank" rel="noopener">Météo Consult</a>. Heights in metres above chart datum. Tide heights between high and low are estimated. Not for navigation.</footer>
+  <section class="sec anim" style="--i:7">
+    <h2>Moon</h2>
+    <div class="moon glass">
+      <svg id="moonsvg" viewBox="0 0 100 100" role="img" aria-label="Current moon phase"></svg>
+      <div class="minfo"><div class="mname" id="mname">Moon</div><div class="mlit" id="mlit"></div></div>
+      <div class="mnext"><div><span>Next full moon</span><b id="mfull"></b></div><div><span>Next new moon</span><b id="mnew"></b></div></div>
+    </div>
+  </section>
+
+  <footer>Tide predictions for Valentia Harbour (Knightstown), local Irish time, from <a href="https://marine.meteoconsult.co.uk/marine-weather/tide-times/valentia-harbour-knights-town-1803/december-2026" target="_blank" rel="noopener">Météo Consult</a>. Heights in metres above chart datum. Tide heights between high and low are estimated.</footer>
 </div>
 
 <div class="scrim" id="scrim" hidden></div>
@@ -245,6 +263,44 @@ $('closeSet').addEventListener('click', closeSet);
 scrim.addEventListener('click', closeSet);
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeSet(); });
 
+
+/* moon phase (Meeus, Astronomical Algorithms ch. 49) */
+const DEG = Math.PI / 180, SYN = 29.530588861;
+function phaseTime(k) {
+  const full = Math.abs(k % 1) > 0.25, T = k / 1236.85, s = Math.sin;
+  let jde = 2451550.09766 + SYN * k + 0.00015437 * T * T - 0.00000015 * T ** 3 + 0.00000000073 * T ** 4;
+  const E = 1 - 0.002516 * T - 0.0000074 * T * T;
+  const M = (2.5534 + 29.1053567 * k - 0.0000014 * T * T) * DEG, Mp = (201.5643 + 385.81693528 * k + 0.0107582 * T * T) * DEG;
+  const F = (160.7108 + 390.67050284 * k - 0.0016118 * T * T) * DEG, Om = (124.7746 - 1.56375588 * k + 0.0020672 * T * T) * DEG;
+  const c = full ? [-0.40614, 0.17302, 0.01614, 0.01043, 0.00734, -0.00515, 0.00209] : [-0.40720, 0.17241, 0.01608, 0.01039, 0.00739, -0.00514, 0.00208];
+  jde += c[0] * s(Mp) + c[1] * E * s(M) + c[2] * s(2 * Mp) + c[3] * s(2 * F) + c[4] * E * s(Mp - M) + c[5] * E * s(Mp + M) + c[6] * E * E * s(2 * M)
+    - 0.00111 * s(Mp - 2 * F) - 0.00057 * s(Mp + 2 * F) + 0.00056 * E * s(2 * Mp + M) - 0.00042 * s(3 * Mp) + 0.00042 * E * s(M + 2 * F) + 0.00038 * E * s(M - 2 * F) - 0.00024 * E * s(2 * Mp - M) - 0.00017 * s(Om);
+  return (jde - 2440587.5) * 86400000;
+}
+function moonPath(p) {
+  const c = 50, r = 44, rx = Math.abs(Math.cos(2 * Math.PI * p)) * r;
+  if (p < 0.5) return `M${c} ${c - r} A${r} ${r} 0 0 1 ${c} ${c + r} A${rx} ${r} 0 0 ${p < 0.25 ? 0 : 1} ${c} ${c - r}Z`;
+  return `M${c} ${c - r} A${r} ${r} 0 0 0 ${c} ${c + r} A${rx} ${r} 0 0 ${p < 0.75 ? 0 : 1} ${c} ${c - r}Z`;
+}
+function renderMoon(now) {
+  let k = Math.floor((now - 947182440000) / (SYN * 864e5));
+  while (phaseTime(k) > now) k--;
+  while (phaseTime(k + 1) <= now) k++;
+  const n0 = phaseTime(k), n1 = phaseTime(k + 1), p = (now - n0) / (n1 - n0), d = p * SYN;
+  const fullT = phaseTime(k + 0.5) > now ? phaseTime(k + 0.5) : phaseTime(k + 1.5);
+  const lit = Math.round((1 - Math.cos(2 * Math.PI * p)) / 2 * 100);
+  const name = d < 1 || d > 28.5 ? 'New moon' : d < 6.4 ? 'Waxing crescent' : d < 8.4 ? 'First quarter' : d < 13.8 ? 'Waxing gibbous'
+    : d < 15.8 ? 'Full moon' : d < 21.1 ? 'Waning gibbous' : d < 23.1 ? 'Last quarter' : 'Waning crescent';
+  $('moonsvg').innerHTML = '<defs><radialGradient id="mg" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#e6dcc4"/></radialGradient></defs>'
+    + '<circle cx="50" cy="50" r="44" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.25)"/>'
+    + (lit >= 99 ? '<circle cx="50" cy="50" r="44" fill="url(#mg)"/>' : lit <= 1 ? '' : `<path d="${moonPath(p)}" fill="url(#mg)"/>`);
+  $('mname').textContent = name;
+  $('mlit').textContent = `${lit}% lit`;
+  const fd = ms => fmtD(ms, {weekday: 'short', day: 'numeric', month: 'short'});
+  $('mfull').textContent = fd(fullT);
+  $('mnew').textContent = fd(n1);
+  }
+
 const svg = $('chart');
 function draw() {
   const now = Date.now(), W = svg.clientWidth, H = svg.clientHeight;
@@ -319,6 +375,7 @@ function render() {
     $('gtext').textContent = `About ${h.toFixed(1)} m · ${pct}% of the way to ${rising ? 'high' : 'low'}`.replace(`${pct}% of the way to low`, `${100 - pct}% of the way to low`);
   }
   renderDays(now);
+  renderMoon(now);
   setBg();
   draw();
 }
